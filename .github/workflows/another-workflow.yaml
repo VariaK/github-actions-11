@@ -1,0 +1,64 @@
+name: Day5-t11 matrix deployment
+# Matrix deployment workflow for multiple environments (dev, stage, prod)
+# this workflow will run in parallel
+# it will not preserve the order of deployment
+on:
+    push:
+        branches:
+            - main
+
+    workflow_dispatch:
+
+permissions:
+    contents: read
+    id-token: write
+
+jobs:
+    deploy:
+        name: Validate and deploy ${{ matrix.environment }}
+        runs-on: ubuntu-latest
+        environment: ${{ matrix.environment }}
+
+        strategy:
+            fail-fast: false
+            matrix:
+                environment: [dev, stage, prod]
+
+        env:
+            DEPLOY_ENV: ${{ matrix.environment }}
+
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@v4
+
+            - name: Setup Terraform
+              uses: hashicorp/setup-terraform@v3
+
+            - name: Terraform format check
+              run: terraform fmt -check -recursive
+
+            - name: Terraform validation init
+              run: terraform init -backend=false
+
+            - name: Terraform validate
+              run: terraform validate
+
+            - name: Configure AWS credentials
+              uses: aws-actions/configure-aws-credentials@v4
+              with:
+                  role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+                  aws-region: us-east-1
+
+            - name: Terraform init
+              run: terraform init -backend-config="key=assignment11/${DEPLOY_ENV}/terraform.tfstate"
+
+            - name: Terraform plan
+              run: |
+                  terraform plan \
+                    -var="environment=${DEPLOY_ENV}" \
+                    -var-file=terraform.tfvars \
+                    -input=false \
+                    -out=tfplan
+
+            - name: Terraform apply
+              run: terraform apply -input=false -auto-approve tfplan
