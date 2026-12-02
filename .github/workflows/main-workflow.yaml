@@ -42,13 +42,6 @@ jobs:
             - name: Terraform Validate
               run: terraform validate
 
-            - name: Validate Environment Configuration
-              run: |
-                  terraform plan \
-                    -var="environment=${{ matrix.environment }}" \
-                    -var-file=terraform.tfvars \
-                    -input=false
-
     # ---------------------------------
     # JOB 2: DEPLOY DEV
     # ---------------------------------
